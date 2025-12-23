@@ -1,0 +1,71 @@
+package com.manideep.staybooking.service.impl;
+
+import com.manideep.staybooking.dto.RoomDTO;
+import com.manideep.staybooking.entity.Hotel;
+import com.manideep.staybooking.entity.Room;
+import com.manideep.staybooking.exception.ResourceNotFoundException;
+import com.manideep.staybooking.mapper.RoomMapper;
+import com.manideep.staybooking.repository.HotelRepository;
+import com.manideep.staybooking.repository.RoomRepository;
+import com.manideep.staybooking.service.RoomService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class RoomServiceImpl implements RoomService {
+
+    private final RoomRepository roomRepository;
+    private final HotelRepository hotelRepository;
+    private final RoomMapper roomMapper;
+
+    @Override
+    public RoomDTO createRoom(Long hotelId, RoomDTO roomDTO) {
+        log.info("Creating room with hotel Id : {}", hotelId);
+        Hotel hotel = validateHotel(hotelId);
+        Room room = roomMapper.toEntity(roomDTO);
+        room.setHotel(hotel);
+        room = roomRepository.save(room);
+        log.info("Created room with room Id : {}", room.getId());
+        return roomMapper.toDTO(room);
+    }
+
+    @Override
+    public RoomDTO getRoomById(Long roomId) {
+        log.info("Getting room with id : {}", roomId);
+        Room room = validateRoom(roomId);
+        return roomMapper.toDTO(room);
+    }
+
+    @Override
+    public List<RoomDTO> getAllRoomsByHotel(Long hotelId) {
+        log.info("Getting all rooms with hotel Id : {}", hotelId);
+        Hotel hotel = validateHotel(hotelId);
+        List<Room> rooms = hotel.getRooms();
+        return rooms.stream()
+                .map(roomMapper::toDTO)
+                .toList();
+    }
+
+    @Override
+    public void deleteRoomById(Long roomId) {
+        log.info("Deleting room with id : {}", roomId);
+        Room room = validateRoom(roomId);
+        roomRepository.deleteById(roomId);
+        log.info("Deleted room with id : {}", roomId);
+    }
+
+    private Room validateRoom(Long roomId){
+        return roomRepository.findById(roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Room Not Found with Id : "+ roomId));
+    }
+
+    private Hotel validateHotel(Long hotelId){
+        return hotelRepository.findById(hotelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
+    }
+}

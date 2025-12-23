@@ -7,6 +7,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Entity
 @Table(name = "hotels")
@@ -41,4 +42,7 @@ public class Hotel {
     @ManyToOne
     @JoinColumn(name = "FK_USER_ID")
     private User user;
+
+    @OneToMany(mappedBy = "hotel")
+    private List<Room> rooms;
 }

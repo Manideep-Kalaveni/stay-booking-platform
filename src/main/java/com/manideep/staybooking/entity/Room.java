@@ -19,6 +19,9 @@ public class Room {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
+    private String type;
+
     @ManyToOne
     @JoinColumn(name = "fk_hotel_id", nullable = false)
     private Hotel hotel;
