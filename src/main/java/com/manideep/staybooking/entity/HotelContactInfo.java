@@ -7,8 +7,8 @@ import lombok.Setter;
 @Embeddable
 @Getter
 @Setter
-public class HotelContactInfo {
-    private String address;
-    private String email;
-    private String phoneNumber;
-}
+    public class HotelContactInfo {
+        private String address;
+        private String email;
+        private String phoneNumber;
+    }

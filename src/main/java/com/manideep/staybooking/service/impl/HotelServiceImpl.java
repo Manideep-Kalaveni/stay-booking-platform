@@ -1,0 +1,65 @@
+package com.manideep.staybooking.service.impl;
+
+import com.manideep.staybooking.dto.HotelDTO;
+import com.manideep.staybooking.entity.Hotel;
+import com.manideep.staybooking.exception.ResourceNotFoundException;
+import com.manideep.staybooking.mapper.HotelMapper;
+import com.manideep.staybooking.repository.HotelRepository;
+import com.manideep.staybooking.service.HotelService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class HotelServiceImpl implements HotelService {
+
+    private final HotelRepository hotelRepository;
+    private final HotelMapper hotelMapper;
+
+    @Override
+    public HotelDTO createHotel(HotelDTO hotelDTO) {
+        log.info("Creating a hotel with name : {}", hotelDTO.getName());
+        Hotel hotel = hotelMapper.toEntity(hotelDTO);
+        hotel = hotelRepository.save(hotel);
+        log.info("Created a hotel with Id : {}", hotel.getId());
+        return hotelMapper.toDTO(hotel);
+    }
+
+    @Override
+    public HotelDTO getHotelById(Long hotelId) {
+        log.info("Getting a hotel by Id : {}", hotelId);
+        Hotel hotel =  validateHotel(hotelId);
+        return hotelMapper.toDTO(hotel);
+    }
+
+    @Override
+    public HotelDTO updateHotelById(Long hotelId, HotelDTO hotelDTO) {
+        log.info("Updating a hotel by Id : {}", hotelId);
+        Hotel hotel = validateHotel(hotelId);
+        hotelMapper.updateHotelFromDTO(hotelDTO,hotel);
+        hotel = hotelRepository.save(hotel);
+        return hotelMapper.toDTO(hotel);
+    }
+
+    @Override
+    public void deleteHotelById(Long hotelId) {
+        log.info("Deleting a hotel by Id : {}", hotelId);
+        Hotel hotel = validateHotel(hotelId);
+        hotelRepository.deleteById(hotelId);
+    }
+
+    @Override
+    public void activateHotel(Long hotelId) {
+        log.info("Making a hotel active with Id : {}", hotelId);
+        Hotel hotel = validateHotel(hotelId);
+        hotel.setActive(true);
+        hotelRepository.save(hotel);
+    }
+
+    private Hotel validateHotel(Long hotelId){
+        return hotelRepository.findById(hotelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
+    }
+}
