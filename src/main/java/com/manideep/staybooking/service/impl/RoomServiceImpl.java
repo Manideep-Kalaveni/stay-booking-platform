@@ -7,7 +7,9 @@ import com.manideep.staybooking.exception.ResourceNotFoundException;
 import com.manideep.staybooking.mapper.RoomMapper;
 import com.manideep.staybooking.repository.HotelRepository;
 import com.manideep.staybooking.repository.RoomRepository;
+import com.manideep.staybooking.service.InventoryService;
 import com.manideep.staybooking.service.RoomService;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ public class RoomServiceImpl implements RoomService {
     private final RoomRepository roomRepository;
     private final HotelRepository hotelRepository;
     private final RoomMapper roomMapper;
+    private final InventoryService inventoryService;
 
     @Override
     public RoomDTO createRoom(Long hotelId, RoomDTO roomDTO) {
@@ -30,6 +33,11 @@ public class RoomServiceImpl implements RoomService {
         Room room = roomMapper.toEntity(roomDTO);
         room.setHotel(hotel);
         room = roomRepository.save(room);
+
+        if(hotel.getActive()){
+            inventoryService.initializeInventoryForRoom(room);
+        }
+
         log.info("Created room with room Id : {}", room.getId());
         return roomMapper.toDTO(room);
     }
@@ -52,9 +60,11 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
+    @Transactional
     public void deleteRoomById(Long roomId) {
         log.info("Deleting room with id : {}", roomId);
         Room room = validateRoom(roomId);
+        inventoryService.deleteInventoryForRoom(room);
         roomRepository.deleteById(roomId);
         log.info("Deleted room with id : {}", roomId);
     }

@@ -45,4 +45,7 @@ public class Hotel {
 
     @OneToMany(mappedBy = "hotel")
     private List<Room> rooms;
+
+    @Column(nullable = false)
+    private String city;
 }

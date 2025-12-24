@@ -2,10 +2,14 @@ package com.manideep.staybooking.service.impl;
 
 import com.manideep.staybooking.dto.HotelDTO;
 import com.manideep.staybooking.entity.Hotel;
+import com.manideep.staybooking.entity.Room;
 import com.manideep.staybooking.exception.ResourceNotFoundException;
 import com.manideep.staybooking.mapper.HotelMapper;
 import com.manideep.staybooking.repository.HotelRepository;
+import com.manideep.staybooking.repository.RoomRepository;
 import com.manideep.staybooking.service.HotelService;
+import com.manideep.staybooking.service.InventoryService;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,6 +21,8 @@ public class HotelServiceImpl implements HotelService {
 
     private final HotelRepository hotelRepository;
     private final HotelMapper hotelMapper;
+    private final InventoryService inventoryService;
+    private final RoomRepository roomRepository;
 
     @Override
     public HotelDTO createHotel(HotelDTO hotelDTO) {
@@ -44,9 +50,16 @@ public class HotelServiceImpl implements HotelService {
     }
 
     @Override
+    @Transactional
     public void deleteHotelById(Long hotelId) {
         log.info("Deleting a hotel by Id : {}", hotelId);
         Hotel hotel = validateHotel(hotelId);
+
+        // Delete inventory for 3 months
+        for(Room room : hotel.getRooms()){
+            inventoryService.deleteInventoryForRoom(room);
+            roomRepository.deleteById(room.getId());
+        }
         hotelRepository.deleteById(hotelId);
     }
 
@@ -56,6 +69,11 @@ public class HotelServiceImpl implements HotelService {
         Hotel hotel = validateHotel(hotelId);
         hotel.setActive(true);
         hotelRepository.save(hotel);
+
+        // Initialize inventory for 3 months
+        for(Room room : hotel.getRooms()){
+            inventoryService.initializeInventoryForRoom(room);
+        }
     }
 
     private Hotel validateHotel(Long hotelId){

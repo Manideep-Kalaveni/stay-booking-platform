@@ -8,6 +8,7 @@ import lombok.Setter;
 @Setter
 public class HotelDTO {
     private Long id;
+    private String city;
     private String name;
     private String[] images;
     private String[] amenities;
