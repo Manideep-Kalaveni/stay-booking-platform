@@ -1,15 +1,23 @@
 package com.manideep.staybooking.service.impl;
 
+import com.manideep.staybooking.dto.HotelDTO;
+import com.manideep.staybooking.dto.HotelSearchDTO;
+import com.manideep.staybooking.entity.Hotel;
 import com.manideep.staybooking.entity.Inventory;
 import com.manideep.staybooking.entity.Room;
+import com.manideep.staybooking.mapper.HotelMapper;
 import com.manideep.staybooking.repository.InventoryRepository;
 import com.manideep.staybooking.service.InventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -17,6 +25,7 @@ import java.time.LocalDate;
 public class InventoryServiceImpl implements InventoryService {
 
     private final InventoryRepository inventoryRepository;
+    private final HotelMapper hotelMapper;
 
 
     @Override
@@ -48,5 +57,16 @@ public class InventoryServiceImpl implements InventoryService {
         log.info("Delete inventory for room with Id : {}", room.getId());
         inventoryRepository.deleteByRoom(room);
         log.info("Deleted inventory for room with Id : {}", room.getId());
+    }
+
+    @Override
+    public Page<HotelDTO> searchHotels(HotelSearchDTO hotelSearchDTO) {
+        log.info("Searching Hotels in the city : {}", hotelSearchDTO.getCity());
+        Pageable pageable = PageRequest.of(hotelSearchDTO.getPage(), hotelSearchDTO.getSize());
+        Long noOfDays = ChronoUnit.DAYS.between(hotelSearchDTO.getStartDate(), hotelSearchDTO.getEndDate()) + 1;
+
+        Page<Hotel> hotelsPage =  inventoryRepository.findHotelByAvailableInventory(hotelSearchDTO.getCity(), hotelSearchDTO.getStartDate(),hotelSearchDTO.getEndDate(), hotelSearchDTO.getRoomsCount(),noOfDays,pageable);
+        log.info("Searched Hotels in the city  : {}", hotelSearchDTO.getCity());
+        return hotelsPage.map(hotelMapper::toDTO);
     }
 }
