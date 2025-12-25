@@ -1,10 +1,13 @@
 package com.manideep.staybooking.service.impl;
 
 import com.manideep.staybooking.dto.HotelDTO;
+import com.manideep.staybooking.dto.HotelInfoDTO;
+import com.manideep.staybooking.dto.RoomDTO;
 import com.manideep.staybooking.entity.Hotel;
 import com.manideep.staybooking.entity.Room;
 import com.manideep.staybooking.exception.ResourceNotFoundException;
 import com.manideep.staybooking.mapper.HotelMapper;
+import com.manideep.staybooking.mapper.RoomMapper;
 import com.manideep.staybooking.repository.HotelRepository;
 import com.manideep.staybooking.repository.RoomRepository;
 import com.manideep.staybooking.service.HotelService;
@@ -13,6 +16,8 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +28,7 @@ public class HotelServiceImpl implements HotelService {
     private final HotelMapper hotelMapper;
     private final InventoryService inventoryService;
     private final RoomRepository roomRepository;
+    private final RoomMapper roomMapper;
 
     @Override
     public HotelDTO createHotel(HotelDTO hotelDTO) {
@@ -74,6 +80,18 @@ public class HotelServiceImpl implements HotelService {
         for(Room room : hotel.getRooms()){
             inventoryService.initializeInventoryForRoom(room);
         }
+    }
+
+    @Override
+    public HotelInfoDTO getHotelInfoById(Long hotelId) {
+        Hotel hotel = validateHotel(hotelId);
+
+        HotelDTO hotelDTO = hotelMapper.toDTO(hotel);
+        List<RoomDTO> rooms = hotel.getRooms().stream()
+                .map(roomMapper::toDTO)
+                .toList();
+
+        return new HotelInfoDTO(hotelDTO,rooms);
     }
 
     private Hotel validateHotel(Long hotelId){
