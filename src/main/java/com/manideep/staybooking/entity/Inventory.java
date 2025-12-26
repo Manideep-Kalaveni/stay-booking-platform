@@ -61,4 +61,7 @@ public class Inventory {
     @Column(insertable = false)
     private LocalDateTime updatedAt;
 
+    @Column(columnDefinition = "INTEGER DEFAULT 0")
+    private Integer reservedCount;
+
 }

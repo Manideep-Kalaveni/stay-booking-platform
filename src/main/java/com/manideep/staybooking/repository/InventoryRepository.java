@@ -3,13 +3,16 @@ package com.manideep.staybooking.repository;
 import com.manideep.staybooking.entity.Hotel;
 import com.manideep.staybooking.entity.Inventory;
 import com.manideep.staybooking.entity.Room;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface InventoryRepository extends JpaRepository<Inventory,Long> {
     void deleteByRoom(Room room);
@@ -18,7 +21,7 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
             SELECT I.hotel FROM Inventory I
             WHERE I.city = :city AND
             I.date BETWEEN :startDate AND :endDate AND
-            (I.totalCount - I.bookedCount) >= :roomsCount AND
+            (I.totalCount - I.bookedCount - I.reservedCount) >= :roomsCount AND
             I.closed = false
             GROUP BY I.hotel, I.room
             HAVING COUNT(I.date) = :dateCount
@@ -30,5 +33,20 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
             @Param("roomsCount") Integer roomsCount,
             @Param("dateCount") Long dateCount,
             Pageable pageable
+    );
+
+    @Query("""
+            SELECT I FROM Inventory I
+            WHERE I.room.id = :roomId
+            AND I.date BETWEEN :startDate AND :endDate AND
+            (I.totalCount - I.bookedCount - I.reservedCount) >= :roomsCount AND
+            I.closed = false
+            """)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Inventory> findAndLockAvailableInventory(
+            @Param("roomId") Long roomId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("roomsCount") Integer roomsCount
     );
 }
