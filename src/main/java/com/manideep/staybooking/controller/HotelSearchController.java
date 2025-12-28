@@ -2,6 +2,7 @@ package com.manideep.staybooking.controller;
 
 import com.manideep.staybooking.dto.HotelDTO;
 import com.manideep.staybooking.dto.HotelInfoDTO;
+import com.manideep.staybooking.dto.HotelMinPriceDTO;
 import com.manideep.staybooking.dto.HotelSearchDTO;
 import com.manideep.staybooking.service.HotelService;
 import com.manideep.staybooking.service.InventoryService;
@@ -19,7 +20,7 @@ public class HotelSearchController {
     private final HotelService hotelService;
 
     @GetMapping("/search")
-    public ResponseEntity<Page<HotelDTO>> searchHotels(@RequestBody HotelSearchDTO hotelSearchDTO){
+    public ResponseEntity<Page<HotelMinPriceDTO>> searchHotels(@RequestBody HotelSearchDTO hotelSearchDTO){
         return ResponseEntity.ok(inventoryService.searchHotels(hotelSearchDTO));
     }
 

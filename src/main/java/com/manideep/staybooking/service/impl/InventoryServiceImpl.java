@@ -1,11 +1,11 @@
 package com.manideep.staybooking.service.impl;
 
-import com.manideep.staybooking.dto.HotelDTO;
+import com.manideep.staybooking.dto.HotelMinPriceDTO;
 import com.manideep.staybooking.dto.HotelSearchDTO;
-import com.manideep.staybooking.entity.Hotel;
 import com.manideep.staybooking.entity.Inventory;
 import com.manideep.staybooking.entity.Room;
 import com.manideep.staybooking.mapper.HotelMapper;
+import com.manideep.staybooking.repository.HotelMinPriceRepository;
 import com.manideep.staybooking.repository.InventoryRepository;
 import com.manideep.staybooking.service.InventoryService;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +26,7 @@ public class InventoryServiceImpl implements InventoryService {
 
     private final InventoryRepository inventoryRepository;
     private final HotelMapper hotelMapper;
+    private final HotelMinPriceRepository hotelMinPriceRepository;
 
 
     @Override
@@ -61,13 +62,13 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public Page<HotelDTO> searchHotels(HotelSearchDTO hotelSearchDTO) {
+    public Page<HotelMinPriceDTO> searchHotels(HotelSearchDTO hotelSearchDTO) {
         log.info("Searching Hotels in the city : {}", hotelSearchDTO.getCity());
         Pageable pageable = PageRequest.of(hotelSearchDTO.getPage(), hotelSearchDTO.getSize());
         Long noOfDays = ChronoUnit.DAYS.between(hotelSearchDTO.getStartDate(), hotelSearchDTO.getEndDate()) + 1;
 
-        Page<Hotel> hotelsPage =  inventoryRepository.findHotelByAvailableInventory(hotelSearchDTO.getCity(), hotelSearchDTO.getStartDate(),hotelSearchDTO.getEndDate(), hotelSearchDTO.getRoomsCount(),noOfDays,pageable);
+        Page<HotelMinPriceDTO> hotelsPage =  hotelMinPriceRepository.findHotelByAvailableInventory(hotelSearchDTO.getCity(), hotelSearchDTO.getStartDate(),hotelSearchDTO.getEndDate(), hotelSearchDTO.getRoomsCount(),noOfDays,pageable);
         log.info("Searched Hotels in the city  : {}", hotelSearchDTO.getCity());
-        return hotelsPage.map(hotelMapper::toDTO);
+        return hotelsPage;
     }
 }
