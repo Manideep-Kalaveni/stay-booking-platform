@@ -5,6 +5,7 @@ import com.manideep.staybooking.dto.HotelInfoDTO;
 import com.manideep.staybooking.dto.RoomDTO;
 import com.manideep.staybooking.entity.Hotel;
 import com.manideep.staybooking.entity.Room;
+import com.manideep.staybooking.entity.User;
 import com.manideep.staybooking.exception.ResourceNotFoundException;
 import com.manideep.staybooking.mapper.HotelMapper;
 import com.manideep.staybooking.mapper.RoomMapper;
@@ -15,6 +16,8 @@ import com.manideep.staybooking.service.InventoryService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -33,7 +36,9 @@ public class HotelServiceImpl implements HotelService {
     @Override
     public HotelDTO createHotel(HotelDTO hotelDTO) {
         log.info("Creating a hotel with name : {}", hotelDTO.getName());
+        User user = getUser();
         Hotel hotel = hotelMapper.toEntity(hotelDTO);
+        hotel.setUser(user);
         hotel = hotelRepository.save(hotel);
         log.info("Created a hotel with Id : {}", hotel.getId());
         return hotelMapper.toDTO(hotel);
@@ -42,14 +47,22 @@ public class HotelServiceImpl implements HotelService {
     @Override
     public HotelDTO getHotelById(Long hotelId) {
         log.info("Getting a hotel by Id : {}", hotelId);
+        User user = getUser();
         Hotel hotel =  validateHotel(hotelId);
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("You are not authorised to view the hotel with id "+ hotelId);
+        }
         return hotelMapper.toDTO(hotel);
     }
 
     @Override
     public HotelDTO updateHotelById(Long hotelId, HotelDTO hotelDTO) {
         log.info("Updating a hotel by Id : {}", hotelId);
+        User user = getUser();
         Hotel hotel = validateHotel(hotelId);
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("You are not authorised to update the hotel with id "+ hotelId);
+        }
         hotelMapper.updateHotelFromDTO(hotelDTO,hotel);
         hotel = hotelRepository.save(hotel);
         return hotelMapper.toDTO(hotel);
@@ -59,8 +72,11 @@ public class HotelServiceImpl implements HotelService {
     @Transactional
     public void deleteHotelById(Long hotelId) {
         log.info("Deleting a hotel by Id : {}", hotelId);
+        User user = getUser();
         Hotel hotel = validateHotel(hotelId);
-
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("You are not authorised to update the hotel with id "+ hotelId);
+        }
         // Delete inventory for 3 months
         for(Room room : hotel.getRooms()){
             inventoryService.deleteInventoryForRoom(room);
@@ -72,7 +88,11 @@ public class HotelServiceImpl implements HotelService {
     @Override
     public void activateHotel(Long hotelId) {
         log.info("Making a hotel active with Id : {}", hotelId);
+        User user = getUser();
         Hotel hotel = validateHotel(hotelId);
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("You are not authorised to activate the hotel with id "+ hotelId);
+        }
         hotel.setActive(true);
         hotelRepository.save(hotel);
 
@@ -97,5 +117,9 @@ public class HotelServiceImpl implements HotelService {
     private Hotel validateHotel(Long hotelId){
         return hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
+    }
+
+    private User getUser(){
+        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }

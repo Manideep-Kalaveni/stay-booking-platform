@@ -3,6 +3,7 @@ package com.manideep.staybooking.service.impl;
 import com.manideep.staybooking.dto.RoomDTO;
 import com.manideep.staybooking.entity.Hotel;
 import com.manideep.staybooking.entity.Room;
+import com.manideep.staybooking.entity.User;
 import com.manideep.staybooking.exception.ResourceNotFoundException;
 import com.manideep.staybooking.mapper.RoomMapper;
 import com.manideep.staybooking.repository.HotelRepository;
@@ -12,6 +13,8 @@ import com.manideep.staybooking.service.RoomService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -29,7 +32,11 @@ public class RoomServiceImpl implements RoomService {
     @Override
     public RoomDTO createRoom(Long hotelId, RoomDTO roomDTO) {
         log.info("Creating room with hotel Id : {}", hotelId);
+        User user = getUser();
         Hotel hotel = validateHotel(hotelId);
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("You are not authorised to create room for this hotel :"+ hotelId);
+        }
         Room room = roomMapper.toEntity(roomDTO);
         room.setHotel(hotel);
         room = roomRepository.save(room);
@@ -53,6 +60,10 @@ public class RoomServiceImpl implements RoomService {
     public List<RoomDTO> getAllRoomsByHotel(Long hotelId) {
         log.info("Getting all rooms with hotel Id : {}", hotelId);
         Hotel hotel = validateHotel(hotelId);
+        User user = getUser();
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("You are not authorised to view room for this hotel :"+ hotel.getId());
+        }
         List<Room> rooms = hotel.getRooms();
         return rooms.stream()
                 .map(roomMapper::toDTO)
@@ -64,6 +75,10 @@ public class RoomServiceImpl implements RoomService {
     public void deleteRoomById(Long roomId) {
         log.info("Deleting room with id : {}", roomId);
         Room room = validateRoom(roomId);
+        User user = getUser();
+        if(!user.equals(room.getHotel().getUser())){
+            throw new AccessDeniedException("You are not authorised to delete room for this hotel :"+ room.getHotel().getId());
+        }
         inventoryService.deleteInventoryForRoom(room);
         roomRepository.deleteById(roomId);
         log.info("Deleted room with id : {}", roomId);
@@ -77,5 +92,9 @@ public class RoomServiceImpl implements RoomService {
     private Hotel validateHotel(Long hotelId){
         return hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
+    }
+
+    private User getUser(){
+        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }

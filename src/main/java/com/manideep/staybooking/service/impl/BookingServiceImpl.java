@@ -13,6 +13,9 @@ import com.manideep.staybooking.service.BookingService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -57,7 +60,7 @@ public class BookingServiceImpl implements BookingService {
 
         inventoryRepository.saveAll(inventories);
 
-        // TODO: fetch user from userRepository later
+        // Fetching user from security context holder
         User user = getUser();
 
         // Create Booking
@@ -88,10 +91,16 @@ public class BookingServiceImpl implements BookingService {
             throw new IllegalStateException("Booking Expired");
         }
 
+        User user = getUser();
+
+        if(!user.equals(booking.getUser())){
+            throw new AccessDeniedException("Booking doesn't belong to this user with id :" + user.getId());
+        }
+
         // Adding guests for the booking for a particular user
         for(GuestDTO guest : guests){
             Guest currentGuest = guestMapper.toEntity(guest);
-            currentGuest.setUser(getUser());
+            currentGuest.setUser(user);
             currentGuest = guestRepository.save(currentGuest);
             booking.getGuests().add(currentGuest);
         }
@@ -100,9 +109,7 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private User getUser(){
-        User user = new User();
-        user.setId(1L);
-        return user;
+        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 
     private boolean isBookingExpired(Booking booking){
