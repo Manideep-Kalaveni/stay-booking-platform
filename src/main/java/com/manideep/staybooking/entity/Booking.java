@@ -53,10 +53,6 @@ public class Booking {
     @Column(insertable = false)
     private LocalDateTime updatedAt;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "FK_PAYMENT_ID")
-    private Payment payment;
-
     @Column(nullable = false)
     private BookingStatus bookingStatus;
 
@@ -70,5 +66,7 @@ public class Booking {
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
+
+    private String sessionUrl;
 
 }

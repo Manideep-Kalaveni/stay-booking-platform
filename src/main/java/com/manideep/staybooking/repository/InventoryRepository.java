@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -50,5 +51,47 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
             @Param("roomsCount") Integer roomsCount
     );
 
+    @Query("""
+            SELECT I FROM Inventory I
+            WHERE I.room.id = :roomId
+            AND I.date BETWEEN :startDate AND :endDate AND
+            (I.totalCount - I.bookedCount) >= :roomsCount AND
+            I.closed = false
+            """)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Inventory> findAndLockReservedInventory(
+            @Param("roomId") Long roomId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("roomsCount") Integer roomsCount
+    );
+
+    @Modifying
+    @Query("""
+            UPDATE Inventory I
+            SET I.reservedCount = I.reservedCount - :roomsCount,
+            I.bookedCount = I.bookedCount + :roomsCount
+            WHERE I.room.id = :roomId
+            AND I.date BETWEEN :startDate AND :endDate
+            AND (I.totalCount - I.bookedCount) >= :roomsCount
+            AND I.reservedCount >= :roomsCount
+            AND I.closed = false
+            """)
+    void confirmBooking( @Param("roomId") Long roomId,
+                         @Param("startDate") LocalDate startDate,
+                         @Param("endDate") LocalDate endDate,
+                         @Param("roomsCount") Integer roomsCount);
+
     List<Inventory> findByHotelAndDateBetween(Hotel hotel, LocalDate startDate, LocalDate endDate);
+
+    @Modifying
+    @Query("""
+            UPDATE Inventory I
+            SET I.bookedCount = I.bookedCount - :roomsCount
+            WHERE I.room.id = :roomId
+            AND I.date BETWEEN :startDate AND :endDate
+            AND (I.totalCount - I.bookedCount) >= :roomsCount
+            AND I.closed = false
+            """)
+    void cancelBooking(Long roomId, LocalDate checkInDate, LocalDate checkOutDate, Integer roomsCount);
 }

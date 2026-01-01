@@ -3,5 +3,6 @@ package com.manideep.staybooking.entity.enums;
 public enum BookingStatus {
     RESERVED,
     CANCELLED,
-    CONFIRMED
+    CONFIRMED,
+    PAYMENT_PENDING
 }

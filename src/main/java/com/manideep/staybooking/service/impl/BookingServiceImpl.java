@@ -10,9 +10,16 @@ import com.manideep.staybooking.mapper.BookingMapper;
 import com.manideep.staybooking.mapper.GuestMapper;
 import com.manideep.staybooking.repository.*;
 import com.manideep.staybooking.service.BookingService;
+import com.manideep.staybooking.service.CheckoutService;
+import com.stripe.exception.StripeException;
+import com.stripe.model.Event;
+import com.stripe.model.Refund;
+import com.stripe.model.checkout.Session;
+import com.stripe.param.RefundCreateParams;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,6 +42,11 @@ public class BookingServiceImpl implements BookingService {
     private final BookingMapper bookingMapper;
     private final GuestMapper guestMapper;
     private final GuestRepository guestRepository;
+    private final CheckoutService checkoutService;
+
+    @Value("${frontend.url}")
+    private String frontendUrl;
+
 
     @Override
     @Transactional
@@ -106,6 +118,91 @@ public class BookingServiceImpl implements BookingService {
         }
         booking = bookingRepository.save(booking);
         return bookingMapper.toDTO(booking);
+    }
+
+    @Override
+    @Transactional
+    public String initiatePayment(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking Not Found with Id : "+ bookingId));
+
+        if(isBookingExpired(booking)){
+            throw new IllegalStateException("Booking Expired");
+        }
+
+        User user = getUser();
+
+        if(!user.equals(booking.getUser())){
+            throw new AccessDeniedException("Booking doesn't belong to this user with id :" + user.getId());
+        }
+
+        String sessionUrl = checkoutService.getCheckoutSession(booking,frontendUrl+"/payments/success",frontendUrl+"/payments/failure");
+
+        booking.setBookingStatus(BookingStatus.PAYMENT_PENDING);
+        bookingRepository.save(booking);
+
+        return sessionUrl;
+    }
+
+    @Override
+    @Transactional
+    public void capturePayment(Event event) {
+        if(event.getType().equals("checkout.session.completed")){
+            Session session = (Session) event.getDataObjectDeserializer().getObject().orElse(null);
+            if(session != null){
+                String sessionId = session.getId();
+                Booking booking = bookingRepository.findBySessionUrl(sessionId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Session Not Found with id : "+ sessionId));
+                booking.setBookingStatus(BookingStatus.CONFIRMED);
+                bookingRepository.save(booking);
+
+                inventoryRepository.findAndLockReservedInventory(booking.getRoom().getId(),booking.getCheckInDate(),booking.getCheckOutDate(), booking.getRoomsCount());
+
+                inventoryRepository.confirmBooking(booking.getRoom().getId(),booking.getCheckInDate(),booking.getCheckOutDate(), booking.getRoomsCount());
+
+                log.info("Successfully handled the payment of booking id : {}",booking.getId());
+            }
+        }
+        else{
+            log.warn("Unhandled event type");
+        }
+    }
+
+    @Override
+    public void cancelBooking(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking Not Found with Id : "+ bookingId));
+
+        User user = getUser();
+
+        if(!user.equals(booking.getUser())){
+            throw new AccessDeniedException("Booking doesn't belong to this user with id :" + user.getId());
+        }
+
+        if(!booking.getBookingStatus().equals(BookingStatus.CONFIRMED)){
+            throw new IllegalStateException("Only confirmed booking can be cancelled");
+        }
+
+        booking.setBookingStatus(BookingStatus.CANCELLED);
+        bookingRepository.save(booking);
+
+        inventoryRepository.findAndLockReservedInventory(booking.getRoom().getId(),booking.getCheckInDate(),booking.getCheckOutDate(), booking.getRoomsCount());
+
+        inventoryRepository.cancelBooking(booking.getRoom().getId(),booking.getCheckInDate(),booking.getCheckOutDate(), booking.getRoomsCount());
+
+        // Refund the money
+        try{
+            Session session = Session.retrieve(booking.getSessionUrl());
+            RefundCreateParams refundParams = RefundCreateParams.builder()
+                    .setPaymentIntent(session.getPaymentIntent())
+                    .build();
+
+            Refund.create(refundParams);
+        }
+        catch (StripeException e){
+            throw new RuntimeException(e);
+        }
+
     }
 
     private User getUser(){
