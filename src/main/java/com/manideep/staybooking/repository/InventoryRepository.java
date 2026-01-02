@@ -94,4 +94,15 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
             AND I.closed = false
             """)
     void cancelBooking(Long roomId, LocalDate checkInDate, LocalDate checkOutDate, Integer roomsCount);
+
+    @Modifying
+    @Query("""
+            UPDATE Inventory I
+            SET I.reservedCount = I.bookedCount + :roomsCount
+            WHERE I.room.id = :roomId
+            AND I.date BETWEEN :startDate AND :endDate
+            AND (I.totalCount - I.bookedCount - I.reservedCount) >= :roomsCount
+            AND I.closed = false
+            """)
+    void initBooking(Long roomId, LocalDate checkInDate, LocalDate checkOutDate, Integer roomsCount);
 }

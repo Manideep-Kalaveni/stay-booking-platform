@@ -39,4 +39,10 @@ public class HotelBookingController {
         bookingService.cancelBooking(bookingId);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{bookingId}/status")
+    public ResponseEntity<Map<String,String>> getBookingStatus(@PathVariable Long bookingId){
+        String status = bookingService.getBookingStatus(bookingId);
+        return ResponseEntity.ok(Map.of("Status", status));
+    }
 }

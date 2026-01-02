@@ -11,6 +11,7 @@ import com.manideep.staybooking.mapper.GuestMapper;
 import com.manideep.staybooking.repository.*;
 import com.manideep.staybooking.service.BookingService;
 import com.manideep.staybooking.service.CheckoutService;
+import com.manideep.staybooking.strategy.PricingService;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.Refund;
@@ -43,6 +44,7 @@ public class BookingServiceImpl implements BookingService {
     private final GuestMapper guestMapper;
     private final GuestRepository guestRepository;
     private final CheckoutService checkoutService;
+    private final PricingService pricingService;
 
     @Value("${frontend.url}")
     private String frontendUrl;
@@ -66,26 +68,22 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // Update the booked count
-        for(Inventory inventory : inventories){
-            inventory.setBookedCount(inventory.getBookedCount() + bookingRequestDTO.getRoomsCount());
-        }
+        inventoryRepository.initBooking(bookingRequestDTO.getRoomId(), bookingRequestDTO.getCheckInDate(),bookingRequestDTO.getCheckOutDate(), bookingRequestDTO.getRoomsCount());
 
-        inventoryRepository.saveAll(inventories);
-
-        // Fetching user from security context holder
-        User user = getUser();
-
+        // Dynamic Pricing
+        BigDecimal priceForOneRoom = pricingService.calculateTotalPrice(inventories);
+        BigDecimal totalPrice = priceForOneRoom.multiply(BigDecimal.valueOf(bookingRequestDTO.getRoomsCount()));
         // Create Booking
 
         Booking booking = Booking.builder()
                 .bookingStatus(BookingStatus.RESERVED)
                 .hotel(hotel)
                 .room(room)
-                .user(user)
+                .user(getUser())
                 .checkInDate(bookingRequestDTO.getCheckInDate())
                 .checkOutDate(bookingRequestDTO.getCheckOutDate())
                 .roomsCount(bookingRequestDTO.getRoomsCount())
-                .amount(BigDecimal.TEN)
+                .amount(totalPrice)
                 .build();
 
         booking = bookingRepository.save(booking);
@@ -203,6 +201,20 @@ public class BookingServiceImpl implements BookingService {
             throw new RuntimeException(e);
         }
 
+    }
+
+    @Override
+    public String getBookingStatus(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking Not Found with Id : "+ bookingId));
+
+        User user = getUser();
+
+        if(!user.equals(booking.getUser())){
+            throw new AccessDeniedException("Booking doesn't belong to this user with id :" + user.getId());
+        }
+
+        return booking.getBookingStatus().name();
     }
 
     private User getUser(){
