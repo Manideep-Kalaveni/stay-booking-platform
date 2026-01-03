@@ -14,10 +14,11 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+
+import static com.manideep.staybooking.util.AppUtils.getUser;
 
 @Service
 @RequiredArgsConstructor
@@ -84,6 +85,24 @@ public class RoomServiceImpl implements RoomService {
         log.info("Deleted room with id : {}", roomId);
     }
 
+    @Override
+    public RoomDTO updateRoomById(Long hotelId, Long roomId, RoomDTO roomDTO) {
+        Hotel hotel = validateHotel(hotelId);
+
+        User user = getUser();
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("You are not authorised to delete room for this hotel :"+ hotel.getId());
+        }
+
+        Room room = validateRoom(roomId);
+
+        room = roomMapper.toEntity(roomDTO);
+        room.setId(roomId);
+
+        room = roomRepository.save(room);
+        return roomMapper.toDTO(room);
+    }
+
     private Room validateRoom(Long roomId){
         return roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room Not Found with Id : "+ roomId));
@@ -92,9 +111,5 @@ public class RoomServiceImpl implements RoomService {
     private Hotel validateHotel(Long hotelId){
         return hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
-    }
-
-    private User getUser(){
-        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }

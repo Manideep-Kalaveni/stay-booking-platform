@@ -9,4 +9,5 @@ public interface RoomService {
     RoomDTO getRoomById(Long roomId);
     List<RoomDTO> getAllRoomsByHotel(Long hotelId);
     void deleteRoomById(Long roomId);
+    RoomDTO updateRoomById(Long hotelId, Long roomId, RoomDTO roomDTO);
 }

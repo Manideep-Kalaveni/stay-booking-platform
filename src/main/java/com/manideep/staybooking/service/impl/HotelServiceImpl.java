@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import static com.manideep.staybooking.util.AppUtils.getUser;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -114,12 +116,18 @@ public class HotelServiceImpl implements HotelService {
         return new HotelInfoDTO(hotelDTO,rooms);
     }
 
+    @Override
+    public List<HotelDTO> getAllHotels() {
+        User user = getUser();
+        return hotelRepository.findByUser(user)
+                .stream()
+                .map(hotelMapper::toDTO)
+                .toList();
+    }
+
     private Hotel validateHotel(Long hotelId){
         return hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
     }
 
-    private User getUser(){
-        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-    }
 }

@@ -3,6 +3,7 @@ package com.manideep.staybooking.service.impl;
 import com.manideep.staybooking.dto.BookingRequestDTO;
 import com.manideep.staybooking.dto.BookingResponseDTO;
 import com.manideep.staybooking.dto.GuestDTO;
+import com.manideep.staybooking.dto.HotelReportDTO;
 import com.manideep.staybooking.entity.*;
 import com.manideep.staybooking.entity.enums.BookingStatus;
 import com.manideep.staybooking.exception.ResourceNotFoundException;
@@ -27,9 +28,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+
+import static com.manideep.staybooking.util.AppUtils.getUser;
 
 @Service
 @RequiredArgsConstructor
@@ -217,8 +223,59 @@ public class BookingServiceImpl implements BookingService {
         return booking.getBookingStatus().name();
     }
 
-    private User getUser(){
-        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    @Override
+    public List<BookingResponseDTO> getAllBookingsForHotel(Long hotelId) {
+        Hotel hotel = hotelRepository.findById(hotelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
+
+        User user = getUser();
+
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("Booking doesn't belong to this user with id :" + user.getId());
+        }
+
+        return bookingRepository.findByHotel(hotel)
+                .stream()
+                .map(bookingMapper::toDTO)
+                .toList();
+    }
+
+    @Override
+    public HotelReportDTO getHotelReport(Long hotelId, LocalDate startDate, LocalDate endDate) {
+        Hotel hotel = hotelRepository.findById(hotelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hotel Not Found with Id : "+ hotelId));
+
+        User user = getUser();
+
+        if(!user.equals(hotel.getUser())){
+            throw new AccessDeniedException("Booking doesn't belong to this user with id :" + user.getId());
+        }
+
+        if(startDate == null){
+            startDate = LocalDate.now().minusMonths(1);
+        }
+
+        if(endDate == null){
+            endDate = LocalDate.now();
+        }
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(LocalTime.MAX);
+
+        List<Booking> bookings = bookingRepository.findByHotelAndCreatedAtBetween(hotel,startDateTime,endDateTime);
+
+        Long bookingsCount = bookings.stream()
+                .filter(booking -> booking.getBookingStatus().equals(BookingStatus.CONFIRMED))
+                .count();
+
+        BigDecimal totalRevenue = bookings.stream()
+                .filter(booking -> booking.getBookingStatus().equals(BookingStatus.CONFIRMED))
+                .map(Booking::getAmount)
+                .reduce(BigDecimal.ZERO,BigDecimal::add);
+
+        BigDecimal averageRevenue = bookingsCount == 0 ?BigDecimal.ZERO : totalRevenue.divide(BigDecimal.valueOf(bookingsCount), RoundingMode.HALF_UP);
+
+        return new HotelReportDTO(bookingsCount,totalRevenue,averageRevenue);
     }
 
     private boolean isBookingExpired(Booking booking){
