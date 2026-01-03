@@ -121,7 +121,7 @@ public interface InventoryRepository extends JpaRepository<Inventory,Long> {
             AND I.date BETWEEN :startDate AND :endDate
             """)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    void lockAvailableInventory(
+    List<Inventory> lockAvailableInventory(
             @Param("roomId") Long roomId,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate

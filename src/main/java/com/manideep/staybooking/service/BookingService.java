@@ -26,4 +26,6 @@ public interface BookingService {
     List<BookingResponseDTO> getAllBookingsForHotel(Long hotelId);
 
     HotelReportDTO getHotelReport(Long hotelId, LocalDate startDate, LocalDate endDate);
+
+    List<BookingResponseDTO> getAllBookingsByUser();
 }

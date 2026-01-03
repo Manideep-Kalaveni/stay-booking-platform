@@ -1,5 +1,6 @@
 package com.manideep.staybooking.entity;
 
+import com.manideep.staybooking.entity.enums.Gender;
 import com.manideep.staybooking.entity.enums.Role;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -8,6 +9,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -31,6 +33,11 @@ public class User implements UserDetails {
     private String password;
 
     private String name;
+
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
+    private LocalDate dateOfBirth;
 
     @ElementCollection
     @Enumerated(value = EnumType.STRING)

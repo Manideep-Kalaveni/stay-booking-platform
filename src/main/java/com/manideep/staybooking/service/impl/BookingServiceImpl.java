@@ -278,6 +278,15 @@ public class BookingServiceImpl implements BookingService {
         return new HotelReportDTO(bookingsCount,totalRevenue,averageRevenue);
     }
 
+    @Override
+    public List<BookingResponseDTO> getAllBookingsByUser() {
+        User user = getUser();
+        return bookingRepository.findByUser(user)
+                .stream()
+                .map(bookingMapper::toDTO)
+                .toList();
+    }
+
     private boolean isBookingExpired(Booking booking){
         return booking.getCreatedAt().plusMinutes(10).isBefore(LocalDateTime.now());
     }
