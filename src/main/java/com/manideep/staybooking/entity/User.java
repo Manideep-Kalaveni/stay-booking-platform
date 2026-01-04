@@ -3,6 +3,7 @@ package com.manideep.staybooking.entity;
 import com.manideep.staybooking.entity.enums.Gender;
 import com.manideep.staybooking.entity.enums.Role;
 import jakarta.persistence.*;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.security.core.GrantedAuthority;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 @Table(name = "users")
 @Getter
 @Setter
+@Builder
 public class User implements UserDetails {
 
     @Id
